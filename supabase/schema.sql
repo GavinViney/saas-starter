@@ -16,9 +16,17 @@ create policy "Users can view own subscription"
   for select
   using (auth.uid() = user_id);
 
--- Service role can insert/update (used by webhook)
-create policy "Service role can manage subscriptions"
-  on public.subscriptions
-  for all
-  using (true)
-  with check (true);
+-- No insert/update/delete policy for regular users.
+-- The webhook uses the service_role key which bypasses RLS entirely.
+
+-- Auto-update updated_at on row changes
+create or replace function update_updated_at()
+returns trigger as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$ language plpgsql;
+
+create trigger set_updated_at before update on public.subscriptions
+for each row execute function update_updated_at();
